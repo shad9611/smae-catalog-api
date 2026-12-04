@@ -1,0 +1,965 @@
+openapi: 3.0.3
+info:
+  title: SMAE Catalog API
+  version: 1.0.0
+  description: |
+    SMAE Catalog OpenAPI contract, organized by module.
+
+    The `/api/v1` read endpoints and `GET /health` are implemented.
+    Internal import operations are not exposed until authentication and
+    authorization are configured.
+
+    Responses use camelCase. PostgreSQL `numeric` values are serialized as
+    decimal strings to preserve precision.
+  contact:
+    name: SMAE Catalog API
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Health
+    description: Service availability.
+  - name: Editions
+    description: Published catalog editions.
+  - name: Groups
+    description: Food groups and subgroups.
+  - name: Sections
+    description: Sections and visible columns by edition.
+  - name: Foods
+    description: Food catalog and cross-edition history.
+  - name: Portions
+    description: Food portions and measurement units.
+  - name: Nutritional data
+    description: Nutritional definitions and values.
+  - name: Prepared foods
+    description: Brands, prepared foods, portions, and equivalents.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Check API health
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: The service is available.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /api/v1/editions:
+    get:
+      operationId: listEditions
+      tags: [Editions]
+      summary: List published catalog editions
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: Published editions, ordered by edition number.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Edition"
+  /api/v1/food-groups:
+    get:
+      operationId: listFoodGroups
+      tags: [Groups]
+      summary: List food groups for an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+      responses:
+        "200":
+          description: Matching food groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FoodGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/food-subgroups:
+    get:
+      operationId: listFoodSubgroups
+      tags: [Groups]
+      summary: List subgroups for a food group
+      x-implementation-status: implemented
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          description: UUID of the group whose subgroups are requested.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Matching food subgroups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FoodSubgroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/sections:
+    get:
+      operationId: listSections
+      tags: [Sections]
+      summary: List sections and column definitions for an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+        - name: groupId
+          in: query
+          description: Filter by group UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: subgroupId
+          in: query
+          description: Filter by subgroup UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Matching sections with ordered column definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Section"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/foods:
+    get:
+      operationId: listFoods
+      tags: [Foods]
+      summary: Search foods in an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: q
+          in: query
+          description: Search by food name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 240
+        - name: sectionId
+          in: query
+          description: Filter by section UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: groupId
+          in: query
+          description: Filter by the section's group UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: subgroupId
+          in: query
+          description: Filter by the section's subgroup UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Matching foods and pagination metadata.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Food"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/foods/{foodId}/portions:
+    get:
+      operationId: listFoodPortions
+      tags: [Portions]
+      summary: List portions for a food
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+      responses:
+        "200":
+          description: Available portions, including the cataloged unit when present.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/FoodPortion"
+                    - type: object
+                      properties:
+                        unit:
+                          type: object
+                          nullable: true
+                          properties:
+                            code:
+                              type: string
+                            name:
+                              type: string
+                            symbol:
+                              type: string
+                              nullable: true
+  /api/v1/data-definitions:
+    get:
+      operationId: listDataDefinitions
+      tags: [Nutritional data]
+      summary: List data definitions for an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+      responses:
+        "200":
+          description: Matching data definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DataDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/foods/{foodId}/nutritional-data:
+    get:
+      operationId: getFoodNutritionalData
+      tags: [Nutritional data]
+      summary: Get nutritional values for a food
+      description: If `portionId` is provided, return values only for that portion.
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/FoodId"
+        - name: portionId
+          in: query
+          description: Optional UUID of a portion belonging to the food.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Nutritional data grouped by portion.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [foodId, portions]
+                properties:
+                  foodId:
+                    type: string
+                    format: uuid
+                  portions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PortionNutritionalData"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/measurement-units:
+    get:
+      operationId: listMeasurementUnits
+      tags: [Portions]
+      summary: List active measurement units
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: Active measurement units.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeasurementUnit"
+  /api/v1/restaurant-brands:
+    get:
+      operationId: listRestaurantBrands
+      tags: [Prepared foods]
+      summary: List brands included in an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+      responses:
+        "200":
+          description: Matching restaurant brands.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestaurantBrand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/prepared-foods:
+    get:
+      operationId: listPreparedFoods
+      tags: [Prepared foods]
+      summary: Search prepared foods in an edition
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/EditionIdQuery"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: q
+          in: query
+          description: Search by prepared food name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 240
+        - name: type
+          in: query
+          description: Prepared food type.
+          schema:
+            $ref: "#/components/schemas/PreparedFoodType"
+        - name: sectionId
+          in: query
+          description: Filter by section UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: brandId
+          in: query
+          description: Filter by brand UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Matching prepared foods and pagination metadata.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PreparedFood"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/prepared-foods/{preparedFoodId}/portions:
+    get:
+      operationId: listPreparedFoodPortions
+      tags: [Prepared foods]
+      summary: List portions for a prepared food
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/PreparedFoodId"
+      responses:
+        "200":
+          description: Prepared food portions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PreparedFoodPortion"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/prepared-foods/{preparedFoodId}/equivalents:
+    get:
+      operationId: listPreparedFoodEquivalents
+      tags: [Prepared foods]
+      summary: List SMAE equivalents for a prepared food
+      x-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/PreparedFoodId"
+        - name: portionId
+          in: query
+          description: Filter by portion UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Equivalencias encontradas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PreparedFoodEquivalent"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  parameters:
+    EditionIdQuery:
+      name: editionId
+      in: query
+      required: true
+      description: UUID of the catalog edition.
+      schema:
+        type: string
+        format: uuid
+    FoodId:
+      name: foodId
+      in: path
+      required: true
+      description: UUID of the versioned food record.
+      schema:
+        type: string
+        format: uuid
+    PreparedFoodId:
+      name: preparedFoodId
+      in: path
+      required: true
+      description: UUID of the prepared food.
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      description: Page number, starting at 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Number of items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    EditionStatus:
+      type: string
+      enum: [published]
+    DataValueStatus:
+      type: string
+      enum: [known, not_determined, not_applicable]
+    DataValueType:
+      type: string
+      enum: [numeric, text, boolean]
+    PreparedFoodType:
+      type: string
+      enum: [dish, fast_food]
+    ApiError:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Stable error code.
+        message:
+          type: string
+          description: Human-readable error message.
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    ValidationError:
+      type: object
+      required: [statusCode, code, error, message]
+      properties:
+        statusCode:
+          type: integer
+          enum: [400]
+        code:
+          type: string
+          enum: [FST_ERR_VALIDATION]
+        error:
+          type: string
+          enum: [Bad Request]
+        message:
+          type: string
+          description: Fastify validation error in English.
+        validation:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        validationContext:
+          type: string
+          enum: [body, headers, params, querystring]
+    Pagination:
+      type: object
+      required: [page, pageSize, totalItems, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        totalItems:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    PaginatedResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items: {}
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    Edition:
+      type: object
+      required: [id, editionNumber, name, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        editionNumber:
+          type: integer
+        name:
+          type: string
+          maxLength: 160
+        publicationDate:
+          type: string
+          format: date
+          nullable: true
+        publisher:
+          type: string
+          maxLength: 180
+          nullable: true
+        sourceIsbn:
+          type: string
+          maxLength: 30
+          nullable: true
+        status:
+          $ref: "#/components/schemas/EditionStatus"
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FoodGroup:
+      type: object
+      required: [id, editionId, name, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        editionId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 60
+          nullable: true
+        name:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+    FoodSubgroup:
+      type: object
+      required: [id, groupId, name, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 60
+          nullable: true
+        name:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+    SectionDefinition:
+      type: object
+      required: [id, code, name, valueType, isRequiredColumn, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unitLabel:
+          type: string
+          nullable: true
+        valueType:
+          $ref: "#/components/schemas/DataValueType"
+        isRequiredColumn:
+          type: boolean
+        sortOrder:
+          type: integer
+        printedLabel:
+          type: string
+          nullable: true
+    Section:
+      type: object
+      required: [id, editionId, groupId, code, title, sortOrder, definitions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        editionId:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+          format: uuid
+        subgroupId:
+          type: string
+          format: uuid
+          nullable: true
+        code:
+          type: string
+          maxLength: 80
+        title:
+          type: string
+          maxLength: 200
+        printedPageStart:
+          type: integer
+          nullable: true
+        printedPageEnd:
+          type: integer
+          nullable: true
+        sortOrder:
+          type: integer
+        notes:
+          type: string
+          nullable: true
+        definitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionDefinition"
+    Food:
+      type: object
+      required: [id, sectionId, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 240
+        description:
+          type: string
+          nullable: true
+        sourcePage:
+          type: integer
+          nullable: true
+        sourceRowOrder:
+          type: integer
+          nullable: true
+        sourceNote:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FoodPortion:
+      type: object
+      required: [id, foodId, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        foodId:
+          type: string
+          format: uuid
+        suggestedQuantity:
+          type: string
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          nullable: true
+          example: "1.5000"
+        suggestedQuantityText:
+          type: string
+          nullable: true
+        unitId:
+          type: string
+          format: uuid
+          nullable: true
+        unitOriginal:
+          type: string
+          nullable: true
+        grossWeightG:
+          type: string
+          nullable: true
+        grossWeightRoundedG:
+          type: string
+          nullable: true
+        netWeightG:
+          type: string
+          nullable: true
+        portionNotes:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+    DataDefinition:
+      type: object
+      required: [id, editionId, code, name, valueType, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        editionId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 80
+        name:
+          type: string
+          maxLength: 160
+        unitLabel:
+          type: string
+          nullable: true
+        valueType:
+          $ref: "#/components/schemas/DataValueType"
+        description:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+    NutritionalValue:
+      type: object
+      required: [definitionId, code, name, valueType, valueStatus]
+      properties:
+        definitionId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unitLabel:
+          type: string
+          nullable: true
+        valueType:
+          $ref: "#/components/schemas/DataValueType"
+        numericValue:
+          type: string
+          nullable: true
+          description: Decimal serializado como string; null cuando no aplica.
+        textValue:
+          type: string
+          nullable: true
+        booleanValue:
+          type: boolean
+          nullable: true
+        valueStatus:
+          $ref: "#/components/schemas/DataValueStatus"
+        originalValueText:
+          type: string
+          nullable: true
+    PortionNutritionalData:
+      type: object
+      required: [portion, values]
+      properties:
+        portion:
+          $ref: "#/components/schemas/FoodPortion"
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/NutritionalValue"
+    MeasurementUnit:
+      type: object
+      required: [id, code, name, isActive]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 100
+        symbol:
+          type: string
+          nullable: true
+        dimension:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+    RestaurantBrand:
+      type: object
+      required: [id, editionId, name, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        editionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 160
+        sortOrder:
+          type: integer
+    PreparedFood:
+      type: object
+      required: [id, sectionId, type, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+        brandId:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: "#/components/schemas/PreparedFoodType"
+        name:
+          type: string
+          maxLength: 240
+        sourcePage:
+          type: integer
+          nullable: true
+        sourceRowOrder:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PreparedFoodPortion:
+      type: object
+      required: [id, preparedFoodId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        preparedFoodId:
+          type: string
+          format: uuid
+        portionQuantity:
+          type: string
+          nullable: true
+        portionQuantityText:
+          type: string
+          nullable: true
+        unitId:
+          type: string
+          format: uuid
+          nullable: true
+        portionLabel:
+          type: string
+          nullable: true
+        energyKcal:
+          type: string
+          nullable: true
+        proteinG:
+          type: string
+          nullable: true
+        lipidsG:
+          type: string
+          nullable: true
+        carbohydratesG:
+          type: string
+          nullable: true
+        sourceNotes:
+          type: string
+          nullable: true
+        unit:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            symbol:
+              type: string
+              nullable: true
+    PreparedFoodEquivalent:
+      type: object
+      required: [id, preparedFoodPortionId, groupId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        preparedFoodPortionId:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+          format: uuid
+        subgroupId:
+          type: string
+          format: uuid
+          nullable: true
+        equivalentQuantity:
+          type: string
+          nullable: true
+        originalValueText:
+          type: string
+          nullable: true
+        group:
+          type: string
+        subgroup:
+          type: string
+          nullable: true

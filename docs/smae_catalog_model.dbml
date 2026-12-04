@@ -1,0 +1,346 @@
+// SMAE Catalog API — modelo entidad-relación versionado
+// Formato: DBML (editable en https://dbdiagram.io)
+// Fuente DBML del ERD del proyecto. Diseño basado en las tablas y metodología
+// observables en el SMAE. Cada alimento y sus datos pertenecen a una edición.
+// Tipos orientativos; ajustar a PostgreSQL al implementar.
+
+Project smae_catalog {
+  database_type: 'PostgreSQL'
+  Note: 'Catálogo versionado por edición. Los valores ND se representan como estado, nunca como cero.'
+}
+
+Enum edition_status {
+  draft
+  published
+  archived
+}
+
+Enum data_value_status {
+  known
+  not_determined
+  not_applicable
+}
+
+Enum data_value_type {
+  numeric
+  text
+  boolean
+}
+
+Enum edition_food_relation_type {
+  unchanged
+  modified
+  replaced
+  removed
+  added
+}
+
+Table catalog_editions {
+  id uuid [pk]
+  edition_number int [not null]
+  name varchar(160) [not null]
+  publication_date date
+  publisher varchar(180)
+  source_isbn varchar(30)
+  status edition_status [not null, default: 'draft']
+  notes text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    (edition_number) [unique]
+  }
+  Note: 'Cada edición es un catálogo independiente; no sobrescribir datos de una edición anterior.'
+}
+
+Table food_groups {
+  id uuid [pk]
+  edition_id uuid [not null]
+  code varchar(60)
+  name varchar(160) [not null]
+  description text
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (edition_id, name) [unique]
+    (edition_id, sort_order)
+  }
+  Note: 'Grupo principal del sistema: verduras, frutas, cereales y tubérculos, leguminosas, alimentos de origen animal, leche, aceites y grasas, azúcares, etc.'
+}
+
+Table food_subgroups {
+  id uuid [pk]
+  group_id uuid [not null]
+  code varchar(60)
+  name varchar(160) [not null]
+  description text
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (group_id, name) [unique]
+    (group_id, sort_order)
+  }
+  Note: 'Subdivisiones explícitas del libro, por ejemplo cereales sin/con grasa y alimentos de origen animal por aporte de grasa.'
+}
+
+Table catalog_sections {
+  id uuid [pk]
+  edition_id uuid [not null]
+  group_id uuid [not null]
+  subgroup_id uuid
+  code varchar(80) [not null]
+  title varchar(200) [not null]
+  printed_page_start int
+  printed_page_end int
+  sort_order int [not null, default: 0]
+  notes text
+
+  Indexes {
+    (edition_id, code) [unique]
+    (edition_id, sort_order)
+  }
+  Note: 'Representa cada lista/tabla del libro. Permite conservar las columnas específicas de cada sección.'
+}
+
+Table measurement_units {
+  id uuid [pk]
+  code varchar(50) [not null, unique]
+  name varchar(100) [not null]
+  symbol varchar(30)
+  dimension varchar(40)
+  is_active boolean [not null, default: true]
+
+  Note: 'Catálogo técnico de unidades. Conservar también el texto original de unidad cuando sea necesario.'
+}
+
+Table data_definitions {
+  id uuid [pk]
+  edition_id uuid [not null]
+  code varchar(80) [not null]
+  name varchar(160) [not null]
+  unit_label varchar(40)
+  value_type data_value_type [not null, default: 'numeric']
+  description text
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (edition_id, code) [unique]
+  }
+  Note: 'Definiciones de columnas de composición e indicadores: energía, proteína, lípidos, hidratos de carbono, fibra, vitaminas, minerales, IG, CG, azúcar, colesterol, sodio, tipos de ácidos grasos, etc.'
+}
+
+Table section_data_definitions {
+  section_id uuid [not null]
+  definition_id uuid [not null]
+  is_required_column boolean [not null, default: false]
+  sort_order int [not null, default: 0]
+  printed_label varchar(160)
+
+  Indexes {
+    (section_id, definition_id) [pk]
+    (section_id, sort_order)
+  }
+  Note: 'Define qué columnas aparecen en cada tabla y en qué orden. No todas las secciones tienen las mismas columnas.'
+}
+
+Table foods {
+  id uuid [pk]
+  section_id uuid [not null]
+  name varchar(240) [not null]
+  description text
+  source_page int
+  source_row_order int
+  source_note text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    (section_id, source_row_order)
+    (section_id, name)
+  }
+  Note: 'Una fila versionada del libro. Cada edición tiene sus propios registros; variantes como crudo, cocido, rebanado o sin cáscara son alimentos distintos cuando así aparecen.'
+}
+
+Table food_portions {
+  id uuid [pk]
+  food_id uuid [not null]
+  suggested_quantity numeric(12,4)
+  suggested_quantity_text varchar(80)
+  unit_id uuid
+  unit_original varchar(100)
+  gross_weight_g numeric(12,4)
+  gross_weight_rounded_g numeric(12,4)
+  net_weight_g numeric(12,4)
+  portion_notes text
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (food_id, sort_order)
+  }
+  Note: 'Porción equivalente indicada en la tabla: cantidad sugerida, unidad, peso bruto/redondeado y peso neto. Los campos quedan opcionales porque la presentación varía.'
+}
+
+Table food_data_values {
+  id uuid [pk]
+  portion_id uuid [not null]
+  definition_id uuid [not null]
+  numeric_value numeric(16,6)
+  text_value text
+  boolean_value boolean
+  value_status data_value_status [not null, default: 'known']
+  original_value_text varchar(80)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    (portion_id, definition_id) [unique]
+    (definition_id)
+  }
+  Note: 'Un valor por definición y porción. Para ND: value_status=not_determined y numeric_value=NULL; nunca convertir ND a 0.'
+}
+
+Table food_edition_relations {
+  id uuid [pk]
+  source_food_id uuid [not null]
+  target_food_id uuid
+  relation_type edition_food_relation_type [not null]
+  notes text
+  created_at timestamptz [not null]
+
+  Indexes {
+    (source_food_id, target_food_id, relation_type) [unique]
+  }
+  Note: 'Relación editorial opcional para comparar alimentos entre ediciones. La validación de que origen/destino pertenezcan a ediciones distintas se hace en servicio/constraint adicional.'
+}
+
+Table catalog_import_batches {
+  id uuid [pk]
+  edition_id uuid [not null]
+  file_name varchar(255)
+  import_type varchar(40) [not null]
+  status varchar(30) [not null]
+  rows_total int [not null, default: 0]
+  rows_created int [not null, default: 0]
+  rows_updated int [not null, default: 0]
+  rows_rejected int [not null, default: 0]
+  started_at timestamptz
+  finished_at timestamptz
+  created_at timestamptz [not null]
+  error_summary text
+
+  Note: 'Cada importación de una edición es atómica: se aplican todos los registros válidos juntos o ninguno. Los errores detallados se conservan aunque la transacción de datos se revierta.'
+}
+
+Table catalog_import_errors {
+  id uuid [pk]
+  batch_id uuid [not null]
+  row_number int [not null]
+  column_name varchar(120) [not null]
+  field_name varchar(120)
+  error_code varchar(80) [not null]
+  message text [not null]
+  raw_value text
+
+  Indexes {
+    (batch_id, row_number)
+    (batch_id, column_name)
+  }
+  Note: 'Errores estructurados para que el consumidor identifique fila y columna. Se guardan fuera de la transacción de inserción, para sobrevivir a su rollback.'
+}
+
+Ref: catalog_editions.id < food_groups.edition_id
+Ref: food_groups.id < food_subgroups.group_id
+Ref: catalog_editions.id < catalog_sections.edition_id
+Ref: food_groups.id < catalog_sections.group_id
+Ref: food_subgroups.id < catalog_sections.subgroup_id
+Ref: catalog_editions.id < data_definitions.edition_id
+Ref: catalog_sections.id < section_data_definitions.section_id
+Ref: data_definitions.id < section_data_definitions.definition_id
+Ref: catalog_sections.id < foods.section_id
+Ref: foods.id < food_portions.food_id
+Ref: measurement_units.id < food_portions.unit_id
+Ref: food_portions.id < food_data_values.portion_id
+Ref: data_definitions.id < food_data_values.definition_id
+Ref: foods.id < food_edition_relations.source_food_id
+Ref: foods.id < food_edition_relations.target_food_id
+Ref: catalog_editions.id < catalog_import_batches.edition_id
+Ref: catalog_import_batches.id < catalog_import_errors.batch_id
+
+
+// Extensión del mismo libro: tablas de PLATILLOS y COMIDA RÁPIDA.
+// Se modelan aparte de foods porque sus filas representan preparaciones/productos
+// con equivalentes por grupo, no alimentos individuales con porción de ingrediente.
+
+Enum prepared_food_type {
+  dish
+  fast_food
+}
+
+Table restaurant_brands {
+  id uuid [pk]
+  edition_id uuid [not null]
+  name varchar(160) [not null]
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (edition_id, name) [unique]
+  }
+  Note: 'Marca/cadena que encabeza una sección de comida rápida, por ejemplo las cadenas listadas en el libro.'
+}
+
+Table prepared_foods {
+  id uuid [pk]
+  section_id uuid [not null]
+  brand_id uuid
+  type prepared_food_type [not null]
+  name varchar(240) [not null]
+  source_page int
+  source_row_order int
+  notes text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    (section_id, source_row_order)
+    (brand_id, name)
+  }
+  Note: 'Platillo equivalente o producto de comida rápida publicado en las tablas finales del libro.'
+}
+
+Table prepared_food_portions {
+  id uuid [pk]
+  prepared_food_id uuid [not null]
+  portion_quantity numeric(12,4)
+  portion_quantity_text varchar(80)
+  unit_id uuid
+  portion_label varchar(160)
+  energy_kcal numeric(12,4)
+  protein_g numeric(12,4)
+  lipids_g numeric(12,4)
+  carbohydrates_g numeric(12,4)
+  source_notes text
+
+  Note: 'Ración presentada en la tabla de platillos/comida rápida. Nutrimentos explícitos aquí porque estas tablas presentan un resumen propio.'
+}
+
+Table prepared_food_equivalents {
+  id uuid [pk]
+  prepared_food_portion_id uuid [not null]
+  group_id uuid [not null]
+  subgroup_id uuid
+  equivalent_quantity numeric(12,4)
+  original_value_text varchar(40)
+
+  Indexes {
+    (prepared_food_portion_id, group_id, subgroup_id) [unique]
+  }
+}
+
+Ref: catalog_editions.id < restaurant_brands.edition_id
+Ref: catalog_sections.id < prepared_foods.section_id
+Ref: restaurant_brands.id < prepared_foods.brand_id
+Ref: prepared_foods.id < prepared_food_portions.prepared_food_id
+Ref: measurement_units.id < prepared_food_portions.unit_id
+Ref: food_groups.id < prepared_food_equivalents.group_id
+Ref: prepared_food_portions.id < prepared_food_equivalents.prepared_food_portion_id
+Ref: food_subgroups.id < prepared_food_equivalents.subgroup_id
