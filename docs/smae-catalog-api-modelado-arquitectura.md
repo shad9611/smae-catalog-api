@@ -1,5 +1,11 @@
 # SMAE Catalog API — Modelado y arquitectura
 
+> **Nota de vigencia:** este documento conserva el modelo y las decisiones de
+> diseño anteriores. Algunas capas y procesos descritos aquí son propuestas,
+> no código implementado. Para el estado contrastado de la API, sus diagramas,
+> el despliegue actual y los pasos para iniciar un cliente web/app, consultar
+> la [guía del proyecto y diagramas](./guia-proyecto-y-diagramas.md).
+>
 > Documento de diseño conceptual y técnico del servicio independiente `smae-catalog-api`.
 >
 > **Stack:** Node.js · TypeScript · Fastify · PostgreSQL · Drizzle ORM  
