@@ -2,7 +2,7 @@ import {
   foreignKey,
   numeric,
   pgTable,
-  uniqueIndex,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -34,7 +34,7 @@ export const preparedFoodEquivalents = pgTable(
       columns: [table.subgroupId, table.groupId],
       foreignColumns: [foodSubgroups.id, foodSubgroups.groupId],
     }),
-    uniqueIndex("prepared_food_equivalents_portion_group_subgroup_unique")
+    unique("prepared_food_equivalents_portion_group_subgroup_unique")
       .on(table.preparedFoodPortionId, table.groupId, table.subgroupId)
       .nullsNotDistinct(),
   ],
