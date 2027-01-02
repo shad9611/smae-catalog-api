@@ -102,3 +102,15 @@ Swagger UI: `https://smae.debian.tailb5d3de.ts.net/docs`.
 - Antes de actualizar, respalda la base, construye la imagen, ejecuta la
   migración y recrea la API.
 - No uses `docker compose down -v`: los datos viven en el PostgreSQL compartido.
+
+## Alcance del hostname público
+
+El hostname `smae.debian.tailb5d3de.ts.net` pertenece al espacio DNS de
+Tailscale. El bloque Caddy anterior configura el virtual host, pero por sí solo
+no lo publica en Internet. Para cumplir el acceso público hay que habilitar y
+verificar una entrada de exposición pública compatible con ese hostname (por
+ejemplo, Tailscale Funnel) o utilizar un hostname de un dominio público propio
+gestionado por Cloudflare. No habilites Funnel sobre el listener global de Caddy
+sin revisar qué otros virtual hosts quedarían expuestos. La API no debe
+considerarse pública hasta que una prueba desde una red externa confirme el
+acceso HTTPS a `/health/ready`.
