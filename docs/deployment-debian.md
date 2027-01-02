@@ -16,7 +16,7 @@ un volumen de datos.
 
 La API se conecta a PostgreSQL por el alias Docker `homelab-postgres` y no
 publica el puerto 3000 en el host. El proxy debe resolver
-`smae-catalog-api:3000) desde la red `homelab`.
+`smae-catalog-api:3000` desde la red `homelab`.
 
 ## Base de datos existente
 
@@ -40,7 +40,7 @@ El workflow `.github/workflows/docker-publish.yml`:
 
 - Construye ambas imágenes en los pull requests para validar el Dockerfile.
 - Publica `latest` (runtime) y `migrate` (herramientas Drizzle) al hacer push
-  a `main).
+  a `main`.
 - Publica también tags inmutables basados en el SHA del commit.
 
 El paquete GHCR puede requerir que configures su visibilidad como público o que
@@ -51,7 +51,7 @@ registres credenciales de GHCR en Portainer si decides mantenerlo privado.
 1. Abre **Stacks** y crea un stack llamado `smae-catalog`.
 2. Selecciona despliegue desde Git si el repositorio ya contiene este archivo.
 3. Repositorio: `https://github.com/shad9611/smae-catalog-api`.
-4. Rama: `main).
+4. Rama: `main`.
 5. Archivo Compose: `compose.production.yaml`.
 6. Añade las variables de entorno del stack:
    - `DATABASE_URL`: cadena de conexión anterior con la contraseña real.
@@ -65,7 +65,7 @@ No publiques el puerto 3000 en el host.
 ## Migración inicial (una sola vez)
 
 Antes de ejecutar migraciones, genera y verifica un backup de la base
-`smae_catalog). La migración inicial crea las tablas y tipos definidos por
+`smae_catalog`. La migración inicial crea las tablas y tipos definidos por
 Drizzle; no carga todavía los alimentos del catálogo.
 
 Después de que el workflow publique la imagen `:migrate`, ejecuta desde Debian
@@ -81,13 +81,13 @@ docker run --rm \
   pnpm db:migrate
 ```
 
-El archivo debe contener al menos `DATABASE_URL) y tener permisos restrictivos
+El archivo debe contener al menos `DATABASE_URL` y tener permisos restrictivos
 (`chmod 600`). No ejecutes `db:push` en producción.
 
 ## Verificación
 
 En Portainer, confirma que `smae-catalog-api` esté en estado healthy. La
-comprobación de salud consulta `/health/ready), que valida la conexión a
+comprobación de salud consulta `/health/ready`, que valida la conexión a
 PostgreSQL. `/health` es únicamente liveness.
 
 Desde otro contenedor conectado a `homelab`, o a través del proxy configurado,
@@ -98,12 +98,12 @@ curl -fsS http://smae-catalog-api:3000/health
 curl -fsS http://smae-catalog-api:3000/health/ready
 ```
 
-Swagger UI está disponible en `/docs).
+Swagger UI está disponible en `/docs`.
 
 ## Proxy
 
 Configura un sitio independiente en el proxy existente y apunta a
-`smae-catalog-api:3000). No recrees ni reemplaces Caddy, Cloudflare Tunnel o
+`smae-catalog-api:3000`. No recrees ni reemplaces Caddy, Cloudflare Tunnel o
 otros servicios para desplegar esta API.
 
 Si se usa un hostname de Tailscale, recuerda que un virtual host Caddy no lo
@@ -114,7 +114,7 @@ pública desde una red externa antes de considerar la API pública.
 
 - Las migraciones se ejecutan como tarea puntual, no al iniciar la API.
 - No se incluye la carga inicial de datos del catálogo.
-- Para actualizar: publica la nueva imagen desde `main), respalda la base,
+- Para actualizar: publica la nueva imagen desde `main`, respalda la base,
   ejecuta la imagen `:migrate` y recrea el servicio API.
 - Nunca uses `docker compose down -v` ni elimines el volumen de PostgreSQL
   compartido.
