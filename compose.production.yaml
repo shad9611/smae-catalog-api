@@ -1,14 +1,14 @@
 services:
   smae-catalog-api:
-    build:
-      context: .
-      target: runtime
-    image: smae-catalog-api:local
+    image: ghcr.io/shad9611/smae-catalog-api:latest
     container_name: smae-catalog-api
     restart: unless-stopped
     init: true
-    env_file:
-      - .env.production
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL en las variables del stack}
     expose:
       - "3000"
     networks:
@@ -38,14 +38,12 @@ services:
         max-file: "5"
 
   migrate:
-    build:
-      context: .
-      target: build
-    image: smae-catalog-api:build
+    image: ghcr.io/shad9611/smae-catalog-api:migrate
     profiles:
       - tools
-    env_file:
-      - .env.production
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL en las variables del stack}
     command: ["pnpm", "db:migrate"]
     networks:
       - homelab_data
