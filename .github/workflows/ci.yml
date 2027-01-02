@@ -42,6 +42,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Validate complete migrations on a clean database
+        run: pnpm db:validate-migrations
       - name: Typecheck
         run: pnpm typecheck
       - name: Tests
