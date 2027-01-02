@@ -6,9 +6,13 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import type { FastifyInstance } from "fastify";
 
+import { corsOrigins } from "../config/env.js";
+
 export async function registerPlugins(app: FastifyInstance): Promise<void> {
   await app.register(helmet);
-  await app.register(cors);
+  await app.register(cors, {
+    origin: corsOrigins.length > 0 ? corsOrigins : false,
+  });
   await app.register(swagger, {
     mode: "static",
     specification: {
