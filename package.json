@@ -21,7 +21,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:validate-migrations": "tsx scripts/validate-migrations.ts"
+    "db:validate-migrations": "tsx scripts/validate-migrations.ts",
+    "smae:inspect": "python3 scripts/read-smae-workbook.py docs/SISTEMA_MEXICANO_DE_EQUIVALENTES_SMAE.xlsx"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.0",
