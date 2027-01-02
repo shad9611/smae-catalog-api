@@ -23,6 +23,7 @@ export const foodSubgroups = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [
+    uniqueIndex("food_subgroups_id_group_id_unique").on(table.id, table.groupId),
     uniqueIndex("food_subgroups_group_id_name_unique").on(
       table.groupId,
       table.name,

@@ -1,5 +1,5 @@
 import {
-  index,
+  foreignKey,
   numeric,
   pgTable,
   uniqueIndex,
@@ -21,7 +21,7 @@ export const preparedFoodEquivalents = pgTable(
     groupId: uuid("group_id")
       .notNull()
       .references(() => foodGroups.id),
-    subgroupId: uuid("subgroup_id").references(() => foodSubgroups.id),
+    subgroupId: uuid("subgroup_id"),
     equivalentQuantity: numeric("equivalent_quantity", {
       precision: 12,
       scale: 4,
@@ -29,10 +29,13 @@ export const preparedFoodEquivalents = pgTable(
     originalValueText: varchar("original_value_text", { length: 40 }),
   },
   (table) => [
-    uniqueIndex("prepared_food_equivalents_portion_group_subgroup_unique").on(
-      table.preparedFoodPortionId,
-      table.groupId,
-      table.subgroupId,
-    ),
+    foreignKey({
+      name: "prepared_food_equivalents_subgroup_group_fk",
+      columns: [table.subgroupId, table.groupId],
+      foreignColumns: [foodSubgroups.id, foodSubgroups.groupId],
+    }),
+    uniqueIndex("prepared_food_equivalents_portion_group_subgroup_unique")
+      .on(table.preparedFoodPortionId, table.groupId, table.subgroupId)
+      .nullsNotDistinct(),
   ],
 );
