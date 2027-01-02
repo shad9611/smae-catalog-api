@@ -74,17 +74,17 @@ describe("OpenAPI documentation", () => {
       resolve(process.cwd(), "docs/openapi.yaml"),
       "utf8",
     );
-    const sectionSchema = contract.split("    Section:\\n")[1]?.split("    Food:\\n")[0];
+    const sectionSchema = contract.split("    Section:\n")[1]?.split("    Food:\n")[0];
 
     expect(sectionSchema).toBeDefined();
     expect(sectionSchema).toContain(
       "required: [id, editionId, code, title, sortOrder, definitions]",
     );
     expect(sectionSchema).toContain(
-      "groupId:\\n          type: string\\n          format: uuid\\n          nullable: true",
+      "groupId:\n          type: string\n          format: uuid\n          nullable: true",
     );
     expect(sectionSchema).toContain(
-      "subgroupId:\\n          type: string\\n          format: uuid\\n          nullable: true",
+      "subgroupId:\n          type: string\n          format: uuid\n          nullable: true",
     );
   });
 
