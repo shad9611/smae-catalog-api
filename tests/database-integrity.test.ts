@@ -6,6 +6,11 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+
+if (process.env.CI === "true" && !testDatabaseUrl) {
+  throw new Error("TEST_DATABASE_URL is required in CI to run database integrity tests");
+}
+
 const suite = describe.skipIf(!testDatabaseUrl);
 const schemaName = `section_integrity_${randomUUID().replaceAll("-", "")}`;
 let client: Client | undefined;
@@ -46,7 +51,9 @@ suite("section classification database integrity", () => {
         id uuid PRIMARY KEY,
         prepared_food_portion_id uuid NOT NULL REFERENCES prepared_food_portions(id),
         group_id uuid NOT NULL REFERENCES food_groups(id),
-        subgroup_id uuid REFERENCES food_subgroups(id)
+        subgroup_id uuid,
+        CONSTRAINT prepared_food_equivalents_subgroup_id_food_subgroups_id_fk
+          FOREIGN KEY (subgroup_id) REFERENCES food_subgroups(id)
       );
       CREATE UNIQUE INDEX prepared_food_equivalents_portion_group_subgroup_unique
         ON prepared_food_equivalents
