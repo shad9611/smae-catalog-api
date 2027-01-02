@@ -11,6 +11,11 @@ const envSchema = z.object({
     .string()
     .url()
     .default("postgres://postgres:postgres@localhost:5432/smae_catalog"),
+  CORS_ORIGINS: z.string().default(""),
 });
 
 export const env = envSchema.parse(process.env);
+
+export const corsOrigins = env.CORS_ORIGINS.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
