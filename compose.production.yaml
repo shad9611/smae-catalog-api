@@ -9,6 +9,7 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL en las variables del stack}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     expose:
       - "3000"
     networks:
