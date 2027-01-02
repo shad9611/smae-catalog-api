@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
 import { afterAll, describe, expect, it } from "vitest";
 
 import { buildApp } from "../src/app.js";
@@ -64,6 +67,25 @@ describe("OpenAPI documentation", () => {
       Page: { name: "page", in: "query" },
       PageSize: { name: "pageSize", in: "query" },
     });
+  });
+
+  it("documents section group and subgroup as nullable", async () => {
+    const contract = await readFile(
+      resolve(process.cwd(), "docs/openapi.yaml"),
+      "utf8",
+    );
+    const sectionSchema = contract.split("    Section:\n")[1]?.split("    Food:\n")[0];
+
+    expect(sectionSchema).toBeDefined();
+    expect(sectionSchema).toContain(
+      "required: [id, editionId, code, title, sortOrder, definitions]",
+    );
+    expect(sectionSchema).toContain(
+      "groupId:\n          type: string\n          format: uuid\n          nullable: true",
+    );
+    expect(sectionSchema).toContain(
+      "subgroupId:\n          type: string\n          format: uuid\n          nullable: true",
+    );
   });
 
   it("registers each documented catalog route without exposing imports", async () => {

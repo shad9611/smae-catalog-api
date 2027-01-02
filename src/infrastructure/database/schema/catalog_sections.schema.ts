@@ -1,4 +1,8 @@
+import { sql } from "drizzle-orm";
+
 import {
+  check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -19,10 +23,8 @@ export const catalogSections = pgTable(
     editionId: uuid("edition_id")
       .notNull()
       .references(() => catalogEditions.id),
-    groupId: uuid("group_id")
-      .notNull()
-      .references(() => foodGroups.id),
-    subgroupId: uuid("subgroup_id").references(() => foodSubgroups.id),
+    groupId: uuid("group_id").references(() => foodGroups.id),
+    subgroupId: uuid("subgroup_id"),
     code: varchar("code", { length: 80 }).notNull(),
     title: varchar("title", { length: 200 }).notNull(),
     printedPageStart: integer("printed_page_start"),
@@ -31,6 +33,17 @@ export const catalogSections = pgTable(
     notes: text("notes"),
   },
   (table) => [
+    check(
+      "catalog_sections_subgroup_requires_group_check",
+      // A section may be unclassified, but a subgroup can never stand alone.
+      // The composite FK below validates subgroup ownership when both exist.
+      sql`${table.subgroupId} IS NULL OR ${table.groupId} IS NOT NULL`,
+    ),
+    foreignKey({
+      name: "catalog_sections_subgroup_group_fk",
+      columns: [table.subgroupId, table.groupId],
+      foreignColumns: [foodSubgroups.id, foodSubgroups.groupId],
+    }),
     uniqueIndex("catalog_sections_edition_id_code_unique").on(
       table.editionId,
       table.code,

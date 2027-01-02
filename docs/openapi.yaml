@@ -674,7 +674,7 @@ components:
           nullable: true
     Section:
       type: object
-      required: [id, editionId, groupId, code, title, sortOrder, definitions]
+      required: [id, editionId, code, title, sortOrder, definitions]
       properties:
         id:
           type: string
@@ -685,6 +685,7 @@ components:
         groupId:
           type: string
           format: uuid
+          nullable: true
         subgroupId:
           type: string
           format: uuid
